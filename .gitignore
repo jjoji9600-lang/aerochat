@@ -1,0 +1,24 @@
+# Rust / Tauri 构建产物
+/target/
+/release/
+crates/aerochat-desktop/gen/
+
+# 内部开发与部署记录（不公开）
+/AGENTS.md
+
+# 本地配置、令牌与房间密钥（绝不入库）
+/aerochat.json
+**/aerochat.json
+
+# 本地 Android 签名密钥与安装包
+*.jks
+*.keystore
+*.idsig
+*.apk
+
+# 日志与编辑器文件
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

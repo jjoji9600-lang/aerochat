@@ -1,0 +1,19 @@
+[package]
+name = "aerochat-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AeroChat Android 原生 Rust 核心动态库（无 VPN 冲突设计 + 抗量子端到端加密图文聊天）"
+
+[lib]
+name = "aerochat_android"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aerochat-proto = { path = "../aerochat-proto" }
+aerochat-core = { path = "../aerochat-core" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true

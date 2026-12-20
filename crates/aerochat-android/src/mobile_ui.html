@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AeroChat Android</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-deep: #070c17;
+      --surface: #111b2e;
+      --surface2: #17253f;
+      --border: rgba(148, 184, 240, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --blue: #2563eb;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --bubble-other: #16233b;
+      --bubble-mine: linear-gradient(135deg, #0284c7, #0d9488);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+    }
+    .app-shell {
+      display: flex; flex-direction: column;
+      height: 100%; width: 100%;
+    }
+    header {
+      flex-shrink: 0;
+      background: rgba(11, 17, 32, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+      background: #64748b; transition: all .2s;
+    }
+    .dot.on { background: var(--emerald); box-shadow: 0 0 9px var(--emerald); }
+    .dot.mid { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .pill {
+      font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.14); color: var(--cyan); white-space: nowrap;
+    }
+    .pill-ok { background: rgba(52, 211, 153, 0.16); color: var(--emerald); }
+    .pill-warn { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+
+    main {
+      flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .page { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .page.active { display: flex; }
+    .scroll-page {
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 12px 14px 20px; gap: 12px;
+    }
+
+    /* 聊天顶栏：房间切换胶囊 + 在线设备数 */
+    .room-bar {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+      background: #0d1527;
+      border-bottom: 1px solid var(--border);
+    }
+    .room-pills {
+      flex: 1; min-width: 0;
+      display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .room-pills::-webkit-scrollbar { display: none; }
+    .room-pill {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 99px;
+      padding: 5px 12px;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .15s;
+    }
+    .room-pill.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+    }
+    .peer-badge {
+      flex-shrink: 0;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.12);
+      color: #a7f3d0;
+      border-radius: 99px;
+      padding: 4px 9px;
+      font-size: 11px; font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 消息气泡流 */
+    .chat-stream {
+      flex: 1; min-height: 0;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 12px 12px 16px;
+      display: flex; flex-direction: column; gap: 12px;
+      background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.06), transparent 45%), var(--bg-deep);
+    }
+    .empty-chat {
+      margin: auto; text-align: center; max-width: 280px;
+      color: var(--muted); font-size: 13px; line-height: 1.65;
+      padding: 20px 14px;
+      border: 1px dashed var(--border); border-radius: 16px;
+      background: rgba(17, 27, 46, 0.55);
+    }
+    .msg-row {
+      display: flex; flex-direction: column; align-items: flex-start;
+      max-width: 82%; gap: 4px;
+    }
+    .msg-row.mine { align-self: flex-end; align-items: flex-end; }
+    .msg-meta {
+      font-size: 11px; color: var(--muted);
+      padding: 0 4px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .msg-bubble {
+      padding: 10px 13px;
+      border-radius: 16px 16px 16px 4px;
+      background: var(--bubble-other);
+      border: 1px solid rgba(148, 184, 240, 0.16);
+      color: var(--text);
+      font-size: 15px; line-height: 1.5;
+      white-space: pre-wrap; word-break: break-word;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: transform .08s ease;
+    }
+    .msg-bubble:active { transform: scale(0.985); }
+    .msg-row.mine .msg-bubble {
+      border-radius: 16px 16px 4px 16px;
+      background: var(--bubble-mine);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+    }
+    .img-bubble {
+      padding: 6px;
+      border-radius: 14px;
+      background: var(--bubble-other);
+      border: 1px solid rgba(148, 184, 240, 0.2);
+      display: flex; flex-direction: column; gap: 5px;
+      max-width: 240px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+    }
+    .msg-row.mine .img-bubble {
+      background: rgba(2, 132, 199, 0.28);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+    .chat-thumb {
+      display: block;
+      max-width: 226px; max-height: 260px; width: auto; height: auto;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #091020;
+      cursor: pointer;
+    }
+    .img-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 0 4px 2px;
+      font-size: 11px; color: #cbd5e1;
+    }
+    .img-caption {
+      padding: 2px 4px;
+      font-size: 13px; color: var(--text);
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* 底部发图与文字输入栏 */
+    .composer {
+      flex-shrink: 0;
+      background: #0f192d;
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .btn-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: #e2e8f0;
+      font-size: 19px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .btn-icon:disabled { opacity: 0.45; }
+    .composer-input {
+      flex: 1; min-width: 0;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: #081020;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .composer-input:focus { border-color: var(--cyan); }
+    .btn-send {
+      flex-shrink: 0;
+      height: 40px; padding: 0 16px;
+      border: none; border-radius: 20px;
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #fff; font-size: 14px; font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-send:disabled { opacity: 0.5; }
+
+    /* ========== 端到端加密语音消息 ========== */
+    .voice-bar {
+      display: none;
+      align-items: center; gap: 8px;
+      padding: 7px 12px;
+      background: rgba(127, 29, 29, 0.4);
+      border-top: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca; font-size: 12px;
+      flex-shrink: 0;
+    }
+    .voice-bar.open { display: flex; }
+    .voice-dot { color: #f87171; animation: voicePulse 1.1s ease-in-out infinite; }
+    .voice-bar .voice-tip { color: var(--muted); flex: 1; }
+    @keyframes voicePulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    .voice-cancel-btn {
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: rgba(239, 68, 68, 0.18);
+      color: #fecaca; border-radius: 8px;
+      padding: 4px 10px; font-size: 12px;
+    }
+    .btn-icon.recording {
+      border-color: rgba(248, 113, 113, 0.75);
+      background: rgba(239, 68, 68, 0.25);
+    }
+    .voice-bubble {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 6px;
+      max-width: 270px;
+      cursor: default;
+    }
+    .voice-player { width: 252px; max-width: 100%; height: 40px; }
+    .voice-meta { font-size: 11px; color: #cbd5e1; padding: 0 4px 2px; }
+
+    /* 卡片与表单样式 */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .card h3 {
+      margin: 0 0 10px; font-size: 15px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    label.field {
+      display: flex; flex-direction: column; gap: 5px;
+      margin-bottom: 10px; font-size: 12px; color: var(--muted);
+    }
+    label.field input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #081020; color: var(--text);
+      font-size: 14px; outline: none;
+    }
+    label.field input:focus { border-color: var(--cyan); }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 14px;
+      font-size: 14px; font-weight: 600; color: #fff; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); }
+    .btn-emerald { background: linear-gradient(135deg, #059669, #0284c7); }
+    .btn-danger { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .btn-ghost { background: rgba(148, 163, 184, 0.12); border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-full { width: 100%; }
+
+    .list-item {
+      background: #0a1224; border: 1px solid var(--border);
+      border-radius: 11px; padding: 11px 12px; margin-top: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .list-item.active-room { border-color: rgba(56, 189, 248, 0.6); }
+    .tag {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16); color: #7dd3fc;
+    }
+    .tag-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .tag-sec { background: rgba(167, 139, 250, 0.22); color: #ddd6fe; }
+
+    .tip-box {
+      background: rgba(16, 185, 129, 0.11);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      border-radius: 11px; padding: 10px 12px;
+      font-size: 12px; line-height: 1.55; color: #d1fae5;
+    }
+    pre.logs {
+      background: #060a14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; font-size: 11px; line-height: 1.5;
+      max-height: 36vh; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+      color: #cbd5e1; margin: 0;
+    }
+
+    /* 底部 3 Tab 导航 */
+    nav.tabs {
+      flex-shrink: 0;
+      background: rgba(11, 17, 32, 0.98);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+    .tab {
+      background: none; border: none; color: var(--muted);
+      font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 2px 0;
+    }
+    .tab .ico { font-size: 18px; line-height: 1.1; }
+    .tab.active { color: var(--cyan); }
+
+    /* 全屏图片灯箱 */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(4, 8, 18, 0.96);
+      display: none; flex-direction: column;
+    }
+    .lightbox.open { display: flex; }
+    .lb-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 16px; border-bottom: 1px solid rgba(148, 184, 240, 0.15);
+    }
+    .lb-title { font-size: 13px; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-body {
+      flex: 1; min-height: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px; overflow: hidden;
+    }
+    .lb-body img {
+      max-width: 100%; max-height: 100%;
+      object-fit: contain; border-radius: 8px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+    }
+    .lb-foot {
+      padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid rgba(148, 184, 240, 0.15);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .lb-caption { font-size: 13px; color: #cbd5e1; text-align: center; }
+
+    /* 轻量 Toast */
+    .toast {
+      position: fixed; left: 50%; top: 62px; transform: translateX(-50%);
+      background: rgba(15, 29, 56, 0.96);
+      border: 1px solid var(--cyan); color: #fff;
+      padding: 8px 16px; border-radius: 99px; font-size: 13px;
+      max-width: 88vw; text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 200;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .toast.show { opacity: 1; }
+
+    /* ========== 端到端加密实时语音通话 ========== */
+    .ac-call-panel {
+      position: fixed;
+      top: calc(54px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      z-index: 260;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      width: min(94vw, 430px);
+      padding: 9px 10px;
+      border-radius: 15px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+      color: #f8fafc;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .ac-call-panel.show { display: flex; opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .ac-call-icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(56, 189, 248, 0.18); font-size: 16px; flex-shrink: 0; }
+    .ac-call-info { flex: 1; min-width: 0; }
+    .ac-call-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ac-call-subtitle { margin-top: 2px; font-size: 11px; color: #94a3b8; }
+    .ac-call-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .ac-call-btn { border: none; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #fff; }
+    .ac-call-accept { background: #16a34a; }
+    .ac-call-reject { background: rgba(239, 68, 68, 0.85); }
+    .peer-call-btn { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <span class="dot" id="connDot"></span>
+        <span class="brand-title">AeroChat</span>
+        <span class="pill" id="connLabel">未连接</span>
+      </div>
+      <div class="row">
+        <span class="pill" id="rttBadge">-- ms</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btnQuickCall" onclick="quickStartCall()" title="向在线设备发起端到端加密实时语音通话">📞 通话</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Tab 1: 加密图文聊天 -->
+      <section class="page active" id="page-chat">
+        <div class="room-bar">
+          <div class="room-pills" id="roomPills"></div>
+          <button type="button" class="peer-badge" id="btnPeerBadge">● 0 台在线</button>
+        </div>
+
+        <div class="chat-stream" id="chatStream">
+          <div class="empty-chat">
+            <strong>端到端加密聊天已就绪</strong><br/>
+            文字、图片与语音均在本地加密后发送，服务端仅盲转发密文。<br/>
+            轻点文字气泡可复制 · 点图片放大并保存到相册 · 点 🎤 录制语音。
+          </div>
+        </div>
+
+        <div class="voice-bar" id="voiceBar" aria-live="polite">
+          <span class="voice-dot">●</span>
+          <span id="voiceBarText">正在录音…</span>
+          <span class="voice-tip">最长 60 秒自动发送</span>
+          <button type="button" class="voice-cancel-btn" id="btnCancelVoice">取消</button>
+        </div>
+
+        <div class="composer">
+          <input id="imgPicker" type="file" accept="image/*" multiple style="display:none" />
+          <button type="button" class="btn-icon" id="btnPickImage" title="从相册发送图片">🖼</button>
+          <button type="button" class="btn-icon" id="btnRecordVoice" title="点击开始录音，再次点击结束并加密发送">🎤</button>
+          <input id="chatInput" class="composer-input" placeholder="输入加密消息..." autocomplete="off" />
+          <button type="button" class="btn-send" id="btnSendText">发送</button>
+        </div>
+      </section>
+
+      <!-- Tab 2: 房间与成员 -->
+      <section class="page scroll-page" id="page-rooms">
+        <div class="card">
+          <h3>
+            <span>在线设备成员</span>
+            <span class="tag tag-ok" id="peerCountTag">0 台在线</span>
+          </h3>
+          <div id="peersList" class="muted">暂无在线设备，请先在「服务器与日志」页连接服务器。</div>
+        </div>
+
+        <div class="card">
+          <h3>
+            <span>我的加密房间</span>
+            <span class="tag tag-sec">XChaCha20-Poly1305</span>
+          </h3>
+          <div id="roomsList" class="muted">加载中...</div>
+        </div>
+
+        <div class="card">
+          <h3 id="roomFormTitle">新建 / 编辑加密房间</h3>
+          <div class="muted" style="margin-bottom:10px">
+            多台设备填写相同的<strong>房间暗号</strong>与<strong>端到端共享密钥</strong>即可自动进入同一加密频道；密钥仅保存在本地，绝不发往服务器。
+          </div>
+          <input type="hidden" id="editRoomId" value="" />
+          <label class="field">房间名称
+            <input id="roomName" placeholder="例如：随身加密传图 / 家人加密群" />
+          </label>
+          <label class="field">房间暗号（room_code）
+            <input id="roomCode" placeholder="例如：my-private-chat" />
+          </label>
+          <label class="field">端到端共享密钥（secret）
+            <input id="roomSecret" type="password" placeholder="输入双方约定的强口令" />
+          </label>
+          <div class="row">
+            <button type="button" class="btn btn-primary" style="flex:1" id="btnSaveRoom">保存并进入房间</button>
+            <button type="button" class="btn btn-ghost" id="btnResetRoomForm">新建</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 服务器与日志 -->
+      <section class="page scroll-page" id="page-settings">
+        <div class="card">
+          <h3>
+            <span id="connCardTitle">未连接服务器</span>
+            <span class="tag" id="transportTag">无 VPN</span>
+          </h3>
+          <div class="muted" id="statusMessage">不会申请安卓 VPN 权限，可与 Clash 同时开启且 100% 零冲突。</div>
+          <div class="row" style="margin-top:12px">
+            <button type="button" class="btn btn-primary btn-full" id="btnToggleConn">立即连接</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>服务器与设备设置</h3>
+          <label class="field">本机设备名称
+            <input id="cfgDeviceName" placeholder="AeroChat-Android" />
+          </label>
+          <label class="field">服务端地址（IP:Port）
+            <input id="cfgServerAddr" placeholder="chat.example.com:7553" />
+          </label>
+          <label class="field">服务端认证密钥（server_token）
+            <input id="cfgServerToken" type="password" placeholder="粘贴你的服务端认证 Token" />
+          </label>
+          <button type="button" class="btn btn-emerald btn-full" id="btnSaveServer">保存设置并连接</button>
+        </div>
+
+        <div class="tip-box">
+          <strong>安全与隐私保障：</strong><br/>
+          1. 全程仅使用用户态长连接，不占用安卓 VPN 槽位，与 Clash 完美共存。<br/>
+          2. 选图与存图采用系统标准接口，Android 9~16 无需授予全盘存储权限。<br/>
+          3. 本机控制台绑定 <code>127.0.0.1</code> 并强制校验随机 <code>X-AC-Token</code>。
+        </div>
+
+        <div class="card">
+          <h3>运行日志</h3>
+          <pre class="logs" id="logsBox">等待加载日志...</pre>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabs">
+      <button type="button" class="tab active" data-tab="chat"><span class="ico">💬</span><span>聊天</span></button>
+      <button type="button" class="tab" data-tab="rooms"><span class="ico">🗂</span><span>房间与成员</span></button>
+      <button type="button" class="tab" data-tab="settings"><span class="ico">⚙</span><span>服务器与日志</span></button>
+    </nav>
+  </div>
+
+  <!-- 全屏图片灯箱 -->
+  <div class="lightbox" id="lightbox">
+    <div class="lb-top">
+      <div class="lb-title" id="lbTitle">图片预览</div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseLb">✕ 关闭</button>
+    </div>
+    <div class="lb-body" id="lbBackdrop">
+      <img id="lbImg" src="" alt="加密图片预览" />
+    </div>
+    <div class="lb-foot">
+      <div class="lb-caption" id="lbCaption" style="display:none"></div>
+      <button type="button" class="btn btn-emerald btn-full" id="btnSaveAlbum">💾 保存到系统相册</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const TOKEN = new URLSearchParams(location.search).get('t') || '';
+    let snap = null;
+    let serverFormFilled = false;
+    let lastMsgRenderKey = '';
+    let activeLightboxMsg = null;
+    const msgCache = new Map();
+    // 语音录音状态：当前录音会话与麦克风授权互斥锁
+    let voiceRec = null;
+    let voiceBusy = false;
+    const VOICE_MAX_DURATION_MS = 60 * 1000;
+    const VOICE_MAX_RAW_BYTES = 6 * 1024 * 1024;
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtTime(ms) {
+      if (!ms) return '';
+      const d = new Date(ms);
+      return d.toTimeString().slice(0, 5);
+    }
+
+    function fmtBytes(n) {
+      if (!n || n <= 0) return '';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+      return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    async function api(path, body = null) {
+      const opts = {
+        method: body === null ? 'GET' : 'POST',
+        headers: { 'X-AC-Token': TOKEN },
+      };
+      if (body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        const msg = data.error || ('请求失败 HTTP ' + res.status);
+        toast(msg);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.page').forEach((p) => {
+        p.classList.toggle('active', p.id === 'page-' + tabName);
+      });
+    }
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('btnPeerBadge').addEventListener('click', () => switchTab('rooms'));
+
+    // 原生剪贴板复制
+    function copyNative(text) {
+      if (window.AndroidBridge && typeof window.AndroidBridge.copyText === 'function') {
+        if (window.AndroidBridge.copyText(text)) {
+          toast('已复制到剪贴板');
+          return;
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => toast('已复制到剪贴板'))
+          .catch(() => toast('复制失败，请长按复制'));
+      } else {
+        toast('请长按文本复制');
+      }
+    }
+
+    window.onTapTextMsg = (msgId) => {
+      const m = msgCache.get(msgId);
+      if (m && m.text) copyNative(m.text);
+    };
+
+    // 全屏图片灯箱与一键保存相册
+    window.openLightbox = (msgId) => {
+      const m = msgCache.get(msgId);
+      if (!m || !m.image_data_url) return;
+      activeLightboxMsg = m;
+      document.getElementById('lbImg').src = m.image_data_url;
+      const name = m.image_name || 'aerochat_image.jpg';
+      const sizeStr = m.image_size ? (' · ' + fmtBytes(m.image_size)) : '';
+      document.getElementById('lbTitle').textContent = name + sizeStr;
+      const capEl = document.getElementById('lbCaption');
+      if (m.text && m.text.trim()) {
+        capEl.textContent = m.text;
+        capEl.style.display = 'block';
+      } else {
+        capEl.style.display = 'none';
+      }
+      document.getElementById('lightbox').classList.add('open');
+    };
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+      activeLightboxMsg = null;
+    }
+
+    document.getElementById('btnCloseLb').addEventListener('click', closeLightbox);
+    document.getElementById('lbBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'lbBackdrop') closeLightbox();
+    });
+
+    document.getElementById('btnSaveAlbum').addEventListener('click', () => {
+      if (!activeLightboxMsg || !activeLightboxMsg.image_data_url) return;
+      const dataUrl = activeLightboxMsg.image_data_url;
+      const fileName = activeLightboxMsg.image_name || ('aerochat_' + Date.now() + '.jpg');
+      let mimeType = 'image/jpeg';
+      let base64Data = dataUrl;
+      const m = /^data:([^;]+);base64,(.+)$/i.exec(dataUrl);
+      if (m) {
+        mimeType = m[1];
+        base64Data = m[2];
+      }
+
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveImage === 'function') {
+        const res = window.AndroidBridge.saveImage(fileName, mimeType, base64Data);
+        if (String(res).startsWith('ERR:')) {
+          toast(String(res).slice(4));
+        } else {
+          toast(res || '已保存到系统相册');
+        }
+      } else {
+        // 浏览器调试回退下载
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = fileName;
+        a.click();
+        toast('已触发下载');
+      }
+    });
+
+    // 发送文字（带防连点锁定）
+    async function sendTextMessage() {
+      const inp = document.getElementById('chatInput');
+      const btn = document.getElementById('btnSendText');
+      const text = inp.value.trim();
+      if (!text || btn.disabled) return;
+      if (voiceRec) {
+        toast('正在录音，请先发送或取消语音消息');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '发送中';
+      try {
+        await api('/api/chat/send_text', {
+          room_id: snap?.config?.active_room_id || '',
+          text,
+        });
+        inp.value = '';
+        lastMsgRenderKey = '';
+        await refresh(true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '发送';
+      }
+    }
+
+    document.getElementById('btnSendText').addEventListener('click', sendTextMessage);
+    document.getElementById('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendTextMessage();
+      }
+    });
+
+    // Canvas 自动等比压缩至 1600px JPEG 秒传
+    function compressImageToJpeg(file, maxSide = 1600, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('读取相册图片失败'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('无法解析图片格式'));
+          img.onload = () => {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxSide || h > maxSide) {
+              const ratio = maxSide / Math.max(w, h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            // 填充白底避免 PNG 透明区域转 JPEG 变黑
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1] || '';
+            const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+            resolve({
+              fileName: baseName + '.jpg',
+              mimeType: 'image/jpeg',
+              imageB64: base64,
+            });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================== 端到端加密实时语音通话 ===========================
+    // 信令与 16 kHz PCM 音频帧经本地引擎用房间密钥做 XChaCha20-Poly1305 加密后，由服务端盲转发；
+    // 服务端不缓存、不落盘、也无法解密。
+    const CALL_RING_TIMEOUT_MS = 30000;
+    const call = {
+      phase: 'idle',
+      callId: '',
+      roomId: '',
+      peerId: '',
+      peerName: '',
+      myId: '',
+      myName: '',
+      stream: null,
+      starting: false,
+      acceptPending: false,
+      startedAt: 0,
+      seq: 0,
+      lastRemoteSeq: -1,
+      captureCtx: null,
+      captureSource: null,
+      captureProc: null,
+      captureMute: null,
+      playbackCtx: null,
+      nextPlayTime: 0,
+      ringTimer: null,
+      clockTimer: null,
+    };
+    let callPollInFlight = false;
+
+    function callSelfId() {
+      return snap?.config?.client_id || '';
+    }
+
+    function callMyName() {
+      return snap?.config?.device_name || 'AeroChat-Android';
+    }
+
+    function callActiveRoomId() {
+      return snap?.config?.active_room_id || '';
+    }
+
+    function callIsConnected() {
+      return Boolean(snap && snap.connection_state === 'connected');
+    }
+
+    function genCallId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return 'call-' + window.crypto.randomUUID();
+      }
+      return 'call-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function formatCallClock(ms) {
+      const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    /** 创建固定在视口顶部的通话面板（只创建一次） */
+    function ensureCallUi() {
+      if (document.getElementById('acCallPanel')) return;
+      const panel = document.createElement('div');
+      panel.id = 'acCallPanel';
+      panel.className = 'ac-call-panel';
+      panel.innerHTML = `
+        <div class="ac-call-icon">📞</div>
+        <div class="ac-call-info">
+          <div id="acCallTitle" class="ac-call-title"></div>
+          <div id="acCallSubtitle" class="ac-call-subtitle"></div>
+        </div>
+        <div class="ac-call-actions">
+          <button type="button" id="acCallAccept" class="ac-call-btn ac-call-accept">接听</button>
+          <button type="button" id="acCallReject" class="ac-call-btn ac-call-reject">拒绝</button>
+          <button type="button" id="acCallHangup" class="ac-call-btn ac-call-reject">挂断</button>
+        </div>
+      `;
+      document.body.appendChild(panel);
+      document.getElementById('acCallAccept').addEventListener('click', acceptIncomingCall);
+      document.getElementById('acCallReject').addEventListener('click', () => declineOrHangup());
+      document.getElementById('acCallHangup').addEventListener('click', () => declineOrHangup());
+    }
+
+    function renderCallUi() {
+      const panel = document.getElementById('acCallPanel');
+      if (!panel) return;
+      const active = call.phase !== 'idle';
+      panel.classList.toggle('show', active);
+      if (!active) return;
+      const title = document.getElementById('acCallTitle');
+      const subtitle = document.getElementById('acCallSubtitle');
+      const acceptBtn = document.getElementById('acCallAccept');
+      const rejectBtn = document.getElementById('acCallReject');
+      const hangupBtn = document.getElementById('acCallHangup');
+      acceptBtn.style.display = call.phase === 'incoming' ? '' : 'none';
+      rejectBtn.style.display = call.phase === 'incoming' ? '' : 'none';
+      hangupBtn.style.display = call.phase === 'incoming' ? 'none' : '';
+      if (call.phase === 'incoming') {
+        title.textContent = '来电：' + (call.peerName || '对方设备');
+        subtitle.textContent = call.acceptPending ? '正在接通麦克风…' : '端到端加密语音通话 · 接听或拒绝';
+      } else if (call.phase === 'outgoing') {
+        title.textContent = '正在呼叫 ' + (call.peerName || '对方设备') + '…';
+        subtitle.textContent = '等待对方接听 · 端到端加密';
+      } else if (call.phase === 'active') {
+        title.textContent = '通话中 · ' + (call.peerName || '对方设备');
+        subtitle.textContent = '端到端加密 · ' + formatCallClock(Date.now() - call.startedAt);
+      }
+    }
+
+    function callBytesToBase64(bytes) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function callBase64ToBytes(b64) {
+      const binary = atob(String(b64 || ''));
+      const out = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+      return out;
+    }
+
+    /** Float32 PCM 抽取降采样到 16 kHz 单声道 Int16 */
+    function downsamplePcm16(input, inRate, outRate) {
+      const ratio = inRate / outRate;
+      const outLen = Math.max(1, Math.floor(input.length / ratio));
+      const out = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.max(start + 1, Math.min(input.length, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += input[j];
+        const sample = Math.max(-1, Math.min(1, sum / (end - start)));
+        out[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+      }
+      return out;
+    }
+
+    function ensureCallPlaybackCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('当前 WebView 不支持 WebAudio，无法语音通话');
+      if (!call.playbackCtx) call.playbackCtx = new AC();
+      if (call.playbackCtx.state === 'suspended') call.playbackCtx.resume().catch(() => {});
+      return call.playbackCtx;
+    }
+
+    async function requestCallMic() {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('当前 WebView 不支持麦克风采集，请检查系统权限');
+      }
+      return navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    }
+
+    /** 通过本机令牌保护 API 发送通话数据包；本地引擎负责端到端加密 */
+    async function sendCallSignal(roomId, payload) {
+      const res = await fetch('/api/call/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-AC-Token': TOKEN },
+        body: JSON.stringify({ room_id: roomId, payload }),
+      });
+      if (!res.ok) {
+        let message = 'HTTP ' + res.status;
+        try {
+          const data = await res.json();
+          if (data && data.error) message = data.error;
+        } catch (_) {}
+        throw new Error(message);
+      }
+    }
+
+    function stopCallMedia() {
+      if (call.clockTimer) {
+        clearInterval(call.clockTimer);
+        call.clockTimer = null;
+      }
+      try {
+        if (call.captureProc) {
+          call.captureProc.onaudioprocess = null;
+          call.captureProc.disconnect();
+        }
+      } catch (_) {}
+      try { if (call.captureSource) call.captureSource.disconnect(); } catch (_) {}
+      try { if (call.captureMute) call.captureMute.disconnect(); } catch (_) {}
+      try { if (call.captureCtx) call.captureCtx.close(); } catch (_) {}
+      try { if (call.stream) call.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      try { if (call.playbackCtx) call.playbackCtx.close(); } catch (_) {}
+      call.captureProc = null;
+      call.captureSource = null;
+      call.captureMute = null;
+      call.captureCtx = null;
+      call.playbackCtx = null;
+      call.stream = null;
+      call.nextPlayTime = 0;
+    }
+
+    function resetCallState() {
+      if (call.ringTimer) {
+        clearTimeout(call.ringTimer);
+        call.ringTimer = null;
+      }
+      stopCallMedia();
+      call.phase = 'idle';
+      call.callId = '';
+      call.roomId = '';
+      call.peerId = '';
+      call.peerName = '';
+      call.myId = '';
+      call.myName = '';
+      call.startedAt = 0;
+      call.seq = 0;
+      call.lastRemoteSeq = -1;
+      call.nextPlayTime = 0;
+      call.starting = false;
+      call.acceptPending = false;
+      renderCallUi();
+    }
+
+    function startCallCapture() {
+      if (!call.stream) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      call.captureCtx = ctx;
+      ctx.resume().catch(() => {});
+      const source = ctx.createMediaStreamSource(call.stream);
+      const proc = ctx.createScriptProcessor(2048, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      source.connect(proc);
+      proc.connect(mute);
+      mute.connect(ctx.destination);
+      const inRate = ctx.sampleRate;
+      const outRate = inRate > 16000 ? 16000 : inRate;
+      const myCallId = call.callId;
+      proc.onaudioprocess = (event) => {
+        if (call.phase !== 'active' || call.callId !== myCallId) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const pcm = downsamplePcm16(input, inRate, outRate);
+        const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+        call.seq += 1;
+        const payload = {
+          kind: 'call_audio',
+          call_id: myCallId,
+          from: call.myId,
+          to: call.peerId,
+          seq: call.seq,
+          rate: outRate,
+          pcm_b64: callBytesToBase64(bytes),
+        };
+        sendCallSignal(call.roomId, payload).catch(() => {});
+      };
+      call.captureSource = source;
+      call.captureProc = proc;
+      call.captureMute = mute;
+    }
+
+    function playRemotePcm(pcmB64, rate) {
+      if (!pcmB64 || !rate || rate < 4000 || rate > 96000) return;
+      const bytes = callBase64ToBytes(pcmB64);
+      const samples = Math.floor(bytes.length / 2);
+      if (samples <= 0) return;
+      const ctx = ensureCallPlaybackCtx();
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const float32 = new Float32Array(samples);
+      for (let i = 0; i < samples; i++) float32[i] = view.getInt16(i * 2, true) / 32768;
+      const buffer = ctx.createBuffer(1, samples, rate);
+      buffer.getChannelData(0).set(float32);
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(ctx.destination);
+      const now = ctx.currentTime;
+      if (!call.nextPlayTime || call.nextPlayTime < now + 0.02) call.nextPlayTime = now + 0.07;
+      node.start(call.nextPlayTime);
+      call.nextPlayTime += buffer.duration;
+    }
+
+    function enterActiveCall() {
+      if (call.ringTimer) {
+        clearTimeout(call.ringTimer);
+        call.ringTimer = null;
+      }
+      call.phase = 'active';
+      call.startedAt = Date.now();
+      call.lastRemoteSeq = -1;
+      call.nextPlayTime = 0;
+      try {
+        ensureCallPlaybackCtx();
+        startCallCapture();
+      } catch (err) {
+        const cid = call.callId;
+        const rid = call.roomId;
+        const from = call.myId;
+        const to = call.peerId;
+        resetCallState();
+        sendCallSignal(rid, { kind: 'call_end', call_id: cid, from, to, reason: 'audio_error' }).catch(() => {});
+        toast('无法启动语音通话媒体：' + ((err && err.message) || err));
+        return;
+      }
+      if (call.clockTimer) clearInterval(call.clockTimer);
+      call.clockTimer = setInterval(renderCallUi, 500);
+      renderCallUi();
+    }
+
+    async function startOutgoingCall(peerId, peerName) {
+      if (!peerId) return;
+      if (call.phase !== 'idle' || call.starting) {
+        if (call.phase !== 'idle') toast('当前已有通话');
+        return;
+      }
+      if (!callIsConnected()) {
+        toast('尚未连接服务器，无法发起语音通话');
+        return;
+      }
+      if (!callActiveRoomId()) {
+        toast('请先选择聊天房间');
+        return;
+      }
+      call.starting = true;
+      try {
+        ensureCallPlaybackCtx();
+        const stream = await requestCallMic();
+        if (call.phase !== 'idle') {
+          try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+          return;
+        }
+        call.phase = 'outgoing';
+        call.callId = genCallId();
+        call.roomId = callActiveRoomId();
+        call.peerId = peerId;
+        call.peerName = peerName || '对方设备';
+        call.myId = callSelfId();
+        call.myName = callMyName();
+        call.stream = stream;
+        call.seq = 0;
+        call.lastRemoteSeq = -1;
+        call.startedAt = 0;
+        renderCallUi();
+        const cid = call.callId;
+        const rid = call.roomId;
+        const from = call.myId;
+        call.ringTimer = setTimeout(() => {
+          if (call.phase === 'outgoing' && call.callId === cid) {
+            resetCallState();
+            sendCallSignal(rid, { kind: 'call_end', call_id: cid, from, to: peerId, reason: 'no_answer' }).catch(() => {});
+            toast('对方无应答');
+          }
+        }, CALL_RING_TIMEOUT_MS);
+        await sendCallSignal(rid, {
+          kind: 'call_invite',
+          call_id: cid,
+          from,
+          from_name: call.myName,
+          to: peerId,
+          ts: Date.now(),
+        });
+      } catch (err) {
+        const hadCall = call.phase === 'outgoing';
+        const cid = call.callId;
+        const rid = call.roomId;
+        const from = call.myId;
+        const to = call.peerId;
+        if (hadCall) resetCallState();
+        if (hadCall) sendCallSignal(rid, { kind: 'call_end', call_id: cid, from, to }).catch(() => {});
+        toast('发起语音通话失败：' + ((err && err.message) || err));
+      } finally {
+        call.starting = false;
+        renderCallUi();
+      }
+    }
+
+    async function acceptIncomingCall() {
+      if (call.phase !== 'incoming' || call.acceptPending) return;
+      const cid = call.callId;
+      const rid = call.roomId;
+      const from = call.myId;
+      const to = call.peerId;
+      call.acceptPending = true;
+      renderCallUi();
+      try {
+        ensureCallPlaybackCtx();
+        const stream = await requestCallMic();
+        if (call.phase !== 'incoming' || call.callId !== cid) {
+          try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+          return;
+        }
+        call.stream = stream;
+        await sendCallSignal(rid, { kind: 'call_accept', call_id: cid, from, to });
+        if (call.phase !== 'incoming' || call.callId !== cid) return;
+        call.acceptPending = false;
+        enterActiveCall();
+      } catch (err) {
+        const stillThisCall = call.callId === cid;
+        if (stillThisCall) {
+          resetCallState();
+          sendCallSignal(rid, { kind: 'call_reject', call_id: cid, from, to, reason: 'mic' }).catch(() => {});
+        }
+        toast('接听失败：' + ((err && err.message) || err));
+      } finally {
+        call.acceptPending = false;
+        renderCallUi();
+      }
+    }
+
+    function declineOrHangup() {
+      const phase = call.phase;
+      if (phase === 'idle') return;
+      const cid = call.callId;
+      const rid = call.roomId;
+      const from = call.myId;
+      const to = call.peerId;
+      resetCallState();
+      const kind = phase === 'incoming' ? 'call_reject' : 'call_end';
+      sendCallSignal(rid, { kind, call_id: cid, from, to }).catch(() => {});
+      if (phase === 'incoming') toast('已拒绝来电');
+      else if (phase === 'active') toast('通话已结束');
+    }
+
+    function handleCallPayload(payload, roomId) {
+      if (!payload || typeof payload !== 'object') return;
+      const selfId = callSelfId();
+      if (!selfId || !payload.kind) return;
+      if (payload.from === selfId) return;
+
+      if (payload.kind === 'call_audio') {
+        if (call.phase !== 'active' || payload.call_id !== call.callId) return;
+        if (payload.to !== selfId || payload.from !== call.peerId) return;
+        if (typeof payload.seq === 'number') {
+          if (payload.seq <= call.lastRemoteSeq) return;
+          call.lastRemoteSeq = payload.seq;
+        }
+        playRemotePcm(payload.pcm_b64, Number(payload.rate) || 16000);
+        return;
+      }
+
+      if (payload.kind === 'call_invite') {
+        if (payload.to !== selfId) return;
+        if (call.phase !== 'idle' || call.starting) {
+          sendCallSignal(roomId, {
+            kind: 'call_reject',
+            call_id: payload.call_id,
+            from: selfId,
+            to: payload.from,
+            reason: 'busy',
+          }).catch(() => {});
+          return;
+        }
+        call.phase = 'incoming';
+        call.callId = payload.call_id || '';
+        call.roomId = roomId;
+        call.peerId = payload.from || '';
+        call.peerName = payload.from_name || '对方设备';
+        call.myId = selfId;
+        call.myName = callMyName();
+        call.stream = null;
+        call.acceptPending = false;
+        call.ringTimer = setTimeout(() => {
+          if (call.phase === 'incoming' && call.callId === payload.call_id) {
+            const cid = call.callId;
+            const rid = call.roomId;
+            resetCallState();
+            sendCallSignal(rid, {
+              kind: 'call_reject',
+              call_id: cid,
+              from: selfId,
+              to: payload.from,
+              reason: 'timeout',
+            }).catch(() => {});
+          }
+        }, CALL_RING_TIMEOUT_MS);
+        renderCallUi();
+        toast('📞 来电：' + (call.peerName || '对方设备'));
+        return;
+      }
+
+      if (payload.to !== selfId) return;
+
+      if (payload.kind === 'call_accept') {
+        if (call.phase !== 'outgoing' || payload.call_id !== call.callId || payload.from !== call.peerId) return;
+        enterActiveCall();
+        toast('语音通话已接通');
+        return;
+      }
+
+      if (payload.kind === 'call_reject') {
+        if (call.phase === 'outgoing' && payload.call_id === call.callId && payload.from === call.peerId) {
+          resetCallState();
+          toast(payload.reason === 'busy' ? '对方正在通话中' : '对方已拒绝通话');
+        }
+        return;
+      }
+
+      if (payload.kind === 'call_end') {
+        if (call.callId && payload.call_id === call.callId) {
+          const wasActive = call.phase === 'active';
+          resetCallState();
+          toast(wasActive ? '通话已结束' : '对方已取消呼叫');
+        }
+      }
+    }
+
+    async function pollCallInboxOnce() {
+      if (callPollInFlight) return;
+      callPollInFlight = true;
+      try {
+        const res = await fetch('/api/call/poll', { headers: { 'X-AC-Token': TOKEN } });
+        if (res.ok) {
+          const items = await res.json();
+          if (Array.isArray(items)) {
+            for (const item of items) {
+              if (!item || !item.payload) continue;
+              const targetRoom = call.phase !== 'idle' ? call.roomId : callActiveRoomId();
+              if (item.room_id !== targetRoom) continue;
+              handleCallPayload(item.payload, item.room_id);
+            }
+          }
+        }
+        if (call.phase !== 'idle' && snap && snap.connection_state !== 'connected') {
+          resetCallState();
+          toast('连接已断开，通话结束');
+        }
+      } catch (_) {
+      } finally {
+        callPollInFlight = false;
+      }
+    }
+
+    function startCallInboxPolling() {
+      const tick = async () => {
+        await pollCallInboxOnce();
+        setTimeout(tick, call.phase === 'idle' ? 180 : 50);
+      };
+      tick();
+    }
+
+    window.startCall = (peerId) => {
+      const p = (snap?.online_peers || []).find((x) => x.client_id === peerId);
+      startOutgoingCall(peerId, p?.device_name || '对方设备');
+    };
+
+    window.quickStartCall = () => {
+      const myId = callSelfId();
+      const others = (snap?.online_peers || []).filter((p) => p.client_id !== myId);
+      if (!others.length) {
+        toast('当前没有可呼叫的在线设备');
+        return;
+      }
+      if (others.length > 1) {
+        toast('有多台在线设备，请在「房间与成员」中选择要呼叫的设备');
+        switchTab('rooms');
+        return;
+      }
+      startOutgoingCall(others[0].client_id, others[0].device_name || '对方设备');
+    };
+
+    // ---------------- 端到端加密语音消息（WebView MediaRecorder） ----------------
+
+    /** 毫秒时长格式化为 m:ss */
+    function formatVoiceDuration(durationMs) {
+      const total = Math.max(0, Math.round((Number(durationMs) || 0) / 1000));
+      return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+    }
+
+    /** 按 WebView 支持度挑选录音 MIME：优先 Opus/WebM，其次 Ogg、MP4 */
+    function pickVoiceMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
+      for (const mime of candidates) {
+        try {
+          if (typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(mime)) return mime;
+        } catch (_) {}
+      }
+      return '';
+    }
+
+    /** 根据 MIME 生成带时间戳的语音文件名 */
+    function makeVoiceFileName(mimeType) {
+      const base = String(mimeType || '').split(';')[0].trim().toLowerCase();
+      const ext = base === 'audio/ogg' ? 'ogg' : base === 'audio/mp4' ? 'm4a' : base === 'audio/mpeg' ? 'mp3' : base === 'audio/wav' ? 'wav' : base === 'audio/aac' ? 'aac' : 'webm';
+      const d = new Date();
+      const p = (v) => String(v).padStart(2, '0');
+      return `voice-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+    }
+
+    /** 录音 Blob 转纯 Base64（去掉 data URL 前缀） */
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('读取录音数据失败'));
+        reader.onload = () => {
+          const raw = String(reader.result || '');
+          const comma = raw.indexOf(',');
+          resolve(comma >= 0 ? raw.slice(comma + 1) : raw);
+        };
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    /** 音频 Blob URL 缓存（按消息 ID 复用，避免重复创建） */
+    const audioBlobUrlCache = new Map();
+
+    /**
+     * 将录音 Blob 转码为 16 kHz 单声道 16-bit PCM WAV。
+     * Safari 对 WebM/Opus 支持差，统一转 WAV 后三端都能直接播放。
+     */
+    async function voiceBlobToWav(blob) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('当前环境不支持 WebAudio，无法转码语音');
+      const ab = await blob.arrayBuffer();
+      const decoded = await new Promise((resolve, reject) => {
+        let ctx;
+        try { ctx = new AC(); } catch (e) { reject(e); return; }
+        let settled = false;
+        const ok = (buf) => { if (settled) return; settled = true; try { ctx.close(); } catch (_) {} resolve(buf); };
+        const fail = (e) => { if (settled) return; settled = true; try { ctx.close(); } catch (_) {} reject(e || new Error('音频解码失败')); };
+        try {
+          const p = ctx.decodeAudioData(ab, ok, fail);
+          if (p && typeof p.then === 'function') p.then(ok, fail);
+        } catch (e) { fail(e); }
+      });
+      const targetRate = 16000;
+      const channels = Math.max(1, decoded.numberOfChannels || 1);
+      const srcLen = decoded.length;
+      const srcRate = decoded.sampleRate || 48000;
+      const outLen = Math.max(1, Math.round((srcLen * targetRate) / srcRate));
+      const out = new Int16Array(outLen);
+      const data = [];
+      for (let c = 0; c < channels; c++) data.push(decoded.getChannelData(c));
+      const ratio = srcRate / targetRate;
+      for (let i = 0; i < outLen; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(srcLen, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        let count = 0;
+        for (let c = 0; c < channels; c++) {
+          const d = data[c];
+          for (let j = start; j < end; j++) { sum += d[j]; count++; }
+        }
+        let s = count ? sum / count : 0;
+        s = Math.max(-1, Math.min(1, s));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      const dataSize = out.length * 2;
+      const buf = new ArrayBuffer(44 + dataSize);
+      const dv = new DataView(buf);
+      const tag = (off, text) => { for (let i = 0; i < 4; i++) dv.setUint8(off + i, text.charCodeAt(i)); };
+      tag(0, 'RIFF'); dv.setUint32(4, 36 + dataSize, true); tag(8, 'WAVE'); tag(12, 'fmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, targetRate, true); dv.setUint32(28, targetRate * 2, true);
+      dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      tag(36, 'data'); dv.setUint32(40, dataSize, true);
+      new Int16Array(buf, 44, out.length).set(out);
+      return { buffer: buf, bytes: new Uint8Array(buf), durationMs: Math.round((outLen * 1000) / targetRate) };
+    }
+
+    /** 播放语音消息时把 data URL 转成 Blob URL（Safari/WebView 更稳定，可拖动进度） */
+    function audioBlobUrlForMessage(msg) {
+      if (!msg || !msg.audio_data_url) return '';
+      if (audioBlobUrlCache.has(msg.msg_id)) return audioBlobUrlCache.get(msg.msg_id);
+      try {
+        const raw = String(msg.audio_data_url);
+        const comma = raw.indexOf(',');
+        if (comma < 0) return raw;
+        const mimeMatch = raw.slice(0, comma).match(/data:([^;]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : 'audio/wav';
+        const bytes = callBase64ToBytes(raw.slice(comma + 1));
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        audioBlobUrlCache.set(msg.msg_id, url);
+        return url;
+      } catch (_) {
+        return msg.audio_data_url;
+      }
+    }
+
+    /** 刷新录音按钮、取消状态与顶部录音状态条 */
+    function updateVoiceUi() {
+      const rec = voiceRec;
+      const recording = Boolean(rec && rec.recorder && rec.recorder.state !== 'inactive');
+      document.getElementById('voiceBar').classList.toggle('open', recording);
+      document.getElementById('btnRecordVoice').classList.toggle('recording', recording);
+      document.getElementById('btnRecordVoice').textContent = recording ? '■' : '🎤';
+      if (recording) {
+        const elapsed = Math.max(0, Date.now() - rec.startedAt);
+        const remain = Math.max(0, VOICE_MAX_DURATION_MS - elapsed);
+        document.getElementById('voiceBarText').textContent =
+          `正在录音 ${formatVoiceDuration(elapsed)}（${formatVoiceDuration(remain)} 后自动发送）`;
+      }
+    }
+
+    /** 点击语音按钮：未录音则申请麦克风并开始，正在录音则结束并发送 */
+    async function handleVoiceButtonClick() {
+      if (voiceRec) {
+        stopVoiceRecording(true);
+        return;
+      }
+      if (voiceBusy) return;
+      if (!snap || snap.connection_state !== 'connected') {
+        toast('请先连接服务器后再发送语音');
+        return;
+      }
+      if (!window.isSecureContext) {
+        toast('当前页面不是安全上下文，无法使用麦克风录音');
+        return;
+      }
+      if (
+        !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+        typeof MediaRecorder === 'undefined'
+      ) {
+        toast('当前 WebView 不支持语音录制');
+        return;
+      }
+
+      voiceBusy = true;
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        voiceBusy = false;
+        toast(err && err.name === 'NotAllowedError'
+          ? '未授予麦克风权限，无法录制语音消息'
+          : '无法打开麦克风: ' + ((err && err.message) || err));
+        return;
+      }
+
+      try {
+        const preferred = pickVoiceMimeType();
+        const recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
+        const rec = {
+          recorder,
+          stream,
+          chunks: [],
+          startedAt: Date.now(),
+          cancel: false,
+          tickTimer: null,
+          roomId: snap?.config?.active_room_id || '',
+        };
+        voiceRec = rec;
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) rec.chunks.push(event.data);
+        };
+        recorder.onstop = () => finalizeVoiceRecording(rec);
+        recorder.onerror = (event) => {
+          rec.cancel = true;
+          toast('录音失败: ' + ((event && event.error && event.error.message) || '未知错误'));
+          try {
+            if (recorder.state !== 'inactive') recorder.stop();
+            else finalizeVoiceRecording(rec);
+          } catch (_) {
+            finalizeVoiceRecording(rec);
+          }
+        };
+        recorder.start(250);
+        rec.tickTimer = setInterval(() => {
+          updateVoiceUi();
+          if (Date.now() - rec.startedAt >= VOICE_MAX_DURATION_MS) stopVoiceRecording(true);
+        }, 200);
+        updateVoiceUi();
+      } catch (err) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        voiceRec = null;
+        toast('创建录音器失败: ' + ((err && err.message) || err));
+      } finally {
+        voiceBusy = false;
+      }
+    }
+
+    /** 停止录音：shouldSend=true 发送，否则丢弃 */
+    function stopVoiceRecording(shouldSend) {
+      const rec = voiceRec;
+      if (!rec) return;
+      rec.cancel = !shouldSend;
+      voiceRec = null;
+      try {
+        if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
+        else { finalizeVoiceRecording(rec); return; }
+      } catch (_) {
+        finalizeVoiceRecording(rec);
+        return;
+      }
+      updateVoiceUi();
+    }
+
+    /** 录音结束后：释放麦克风、Base64 编码并通过本地令牌 API 加密发送 */
+    async function finalizeVoiceRecording(rec) {
+      if (rec.tickTimer) { clearInterval(rec.tickTimer); rec.tickTimer = null; }
+      try { rec.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      if (voiceRec === rec) voiceRec = null;
+      updateVoiceUi();
+      if (rec.cancel) return;
+
+      const durationMs = Math.max(1, Math.min(VOICE_MAX_DURATION_MS, Date.now() - rec.startedAt));
+      if (!rec.chunks.length) {
+        toast('没有录到有效语音，请重试');
+        return;
+      }
+      const mimeRaw = rec.recorder.mimeType || rec.chunks[0].type || 'audio/webm';
+      const mimeType = mimeRaw.split(';')[0].trim().toLowerCase();
+      const blob = new Blob(rec.chunks, { type: mimeRaw });
+      if (blob.size <= 0) {
+        toast('没有录到有效语音，请重试');
+        return;
+      }
+      if (blob.size > VOICE_MAX_RAW_BYTES) {
+        toast(`录音文件过大（${fmtBytes(blob.size)} > ${fmtBytes(VOICE_MAX_RAW_BYTES)}），请缩短录音时长`);
+        return;
+      }
+
+      try {
+        toast('正在加密并发送语音...');
+        // 统一转成 16 kHz 单声道 WAV：Safari 对 WebM/Opus 播放支持差，WAV 三端通用
+        let sendBytes = new Uint8Array(await blob.arrayBuffer());
+        let sendMime = mimeType;
+        let sendDurationMs = Math.round(durationMs);
+        let sendSize = blob.size;
+        try {
+          const wav = await voiceBlobToWav(blob);
+          if (wav && wav.bytes && wav.bytes.length > 44) {
+            sendBytes = wav.bytes;
+            sendMime = 'audio/wav';
+            sendDurationMs = wav.durationMs || sendDurationMs;
+            sendSize = wav.bytes.length;
+          }
+        } catch (_) { /* 转码失败时退回原始录音格式 */ }
+        if (sendSize > VOICE_MAX_RAW_BYTES) {
+          toast('语音转换后超过大小上限，请缩短录音时长');
+          return;
+        }
+        const audioB64 = callBytesToBase64(sendBytes);
+        await api('/api/chat/send_audio', {
+          room_id: rec.roomId,
+          file_name: makeVoiceFileName(sendMime),
+          mime_type: sendMime,
+          audio_b64: audioB64,
+          duration_ms: sendDurationMs,
+        });
+        lastMsgRenderKey = '';
+        await refresh(true);
+        toast(`🎤 已端到端加密发送语音（${formatVoiceDuration(sendDurationMs)}）`);
+      } catch (err) {
+        toast('语音发送失败: ' + ((err && err.message) || err));
+      }
+    }
+
+    document.getElementById('btnRecordVoice').addEventListener('click', handleVoiceButtonClick);
+    document.getElementById('btnCancelVoice').addEventListener('click', () => {
+      stopVoiceRecording(false);
+      toast('已取消录音');
+    });
+
+    const imgPicker = document.getElementById('imgPicker');
+    const btnPickImage = document.getElementById('btnPickImage');
+
+    btnPickImage.addEventListener('click', () => {
+      if (btnPickImage.disabled) return;
+      if (voiceRec) {
+        toast('正在录音，请先发送或取消语音消息');
+        return;
+      }
+      imgPicker.click();
+    });
+
+    imgPicker.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      imgPicker.value = '';
+      if (!files.length) return;
+
+      btnPickImage.disabled = true;
+      const sendBtn = document.getElementById('btnSendText');
+      sendBtn.disabled = true;
+      const captionInput = document.getElementById('chatInput');
+      const caption = captionInput.value.trim();
+
+      try {
+        for (let i = 0; i < files.length; i++) {
+          toast(`正在压缩并加密发送 (${i + 1}/${files.length})...`);
+          const compressed = await compressImageToJpeg(files[i], 1600, 0.84);
+          await api('/api/chat/send_image', {
+            room_id: snap?.config?.active_room_id || '',
+            file_name: compressed.fileName,
+            mime_type: compressed.mimeType,
+            image_b64: compressed.imageB64,
+            caption: i === 0 ? caption : '',
+          });
+        }
+        if (caption) captionInput.value = '';
+        toast(files.length > 1 ? `已加密发送 ${files.length} 张图片` : '图片已端到端加密发送');
+        lastMsgRenderKey = '';
+        await refresh(true);
+      } catch (err) {
+        toast('发图失败: ' + (err.message || err));
+      } finally {
+        btnPickImage.disabled = false;
+        sendBtn.disabled = false;
+      }
+    });
+
+    // 房间管理操作
+    window.selectRoom = async (roomId, goChat = false) => {
+      await api('/api/room/select', { room_id: roomId });
+      lastMsgRenderKey = '';
+      await refresh(true);
+      if (goChat) switchTab('chat');
+    };
+
+    window.editRoom = (roomId) => {
+      const r = (snap?.config?.rooms || []).find((x) => x.id === roomId);
+      if (!r) return;
+      document.getElementById('editRoomId').value = r.id;
+      document.getElementById('roomName').value = r.name || '';
+      document.getElementById('roomCode').value = r.room_code || '';
+      document.getElementById('roomSecret').value = r.secret || '';
+      document.getElementById('roomFormTitle').textContent = '编辑加密房间：' + r.name;
+      document.getElementById('roomName').focus();
+    };
+
+    window.clearRoom = async (roomId) => {
+      await api('/api/chat/clear', { room_id: roomId });
+      toast('已清空该房间本地消息');
+      lastMsgRenderKey = '';
+      refresh();
+    };
+
+    window.removeRoom = async (roomId) => {
+      await api('/api/room/remove', { room_id: roomId });
+      toast('已删除房间');
+      lastMsgRenderKey = '';
+      refresh();
+    };
+
+    document.getElementById('btnResetRoomForm').addEventListener('click', () => {
+      document.getElementById('editRoomId').value = '';
+      document.getElementById('roomName').value = '';
+      document.getElementById('roomCode').value = '';
+      document.getElementById('roomSecret').value = '';
+      document.getElementById('roomFormTitle').textContent = '新建 / 编辑加密房间';
+    });
+
+    document.getElementById('btnSaveRoom').addEventListener('click', async () => {
+      const name = document.getElementById('roomName').value.trim();
+      const roomCode = document.getElementById('roomCode').value.trim();
+      const secret = document.getElementById('roomSecret').value.trim();
+      if (!name || !roomCode || !secret) {
+        return toast('请完整填写房间名称、暗号与共享密钥');
+      }
+      const saved = await api('/api/room/upsert', {
+        id: document.getElementById('editRoomId').value.trim(),
+        name,
+        room_code: roomCode,
+        secret,
+      });
+      if (saved && saved.id) {
+        await api('/api/room/select', { room_id: saved.id });
+      }
+      document.getElementById('editRoomId').value = '';
+      document.getElementById('roomName').value = '';
+      document.getElementById('roomCode').value = '';
+      document.getElementById('roomSecret').value = '';
+      document.getElementById('roomFormTitle').textContent = '新建 / 编辑加密房间';
+      toast('房间已保存并切换');
+      lastMsgRenderKey = '';
+      await refresh(true);
+      switchTab('chat');
+    });
+
+    // 连接与服务器配置
+    document.getElementById('btnToggleConn').addEventListener('click', async () => {
+      const cs = snap?.connection_state;
+      if (cs === 'connected' || cs === 'connecting' || cs === 'reconnecting') {
+        await api('/api/disconnect', {});
+        toast('已断开连接');
+      } else {
+        await api('/api/connect', {});
+        toast('正在建立加密连接...');
+      }
+      refresh();
+    });
+
+    document.getElementById('btnSaveServer').addEventListener('click', async () => {
+      const deviceName = document.getElementById('cfgDeviceName').value.trim() || 'AeroChat-Android';
+      const serverAddr = document.getElementById('cfgServerAddr').value.trim();
+      const serverToken = document.getElementById('cfgServerToken').value.trim();
+      if (!serverAddr) return toast('请填写服务端地址');
+      await api('/api/server/update', {
+        device_name: deviceName,
+        server_addr: serverAddr,
+        server_token: serverToken,
+      });
+      await api('/api/connect', {});
+      toast('已保存服务器配置并开始连接');
+      refresh();
+    });
+
+    function getActiveRoomMessages(s) {
+      const activeId = s?.config?.active_room_id || '';
+      const all = s?.messages || s?.chat_messages || [];
+      if (!activeId) return all;
+      // 兼容按 room_id 聚合或已按当前房间过滤的快照
+      const filtered = all.filter((m) => !m.room_id || m.room_id === activeId);
+      return filtered;
+    }
+
+    async function refresh(forceScroll = false) {
+      try {
+        snap = await api('/api/snapshot');
+      } catch {
+        return;
+      }
+
+      // 1. 顶部与连接状态卡片
+      const cs = snap.connection_state || 'disconnected';
+      const dot = document.getElementById('connDot');
+      const label = document.getElementById('connLabel');
+      const cardTitle = document.getElementById('connCardTitle');
+      const toggleBtn = document.getElementById('btnToggleConn');
+      dot.className = 'dot';
+      label.className = 'pill';
+      if (cs === 'connected') {
+        dot.classList.add('on');
+        label.classList.add('pill-ok');
+        label.textContent = '已加密在线';
+        cardTitle.textContent = '已加密连接';
+        toggleBtn.textContent = '断开连接';
+        toggleBtn.className = 'btn btn-danger btn-full';
+      } else if (cs === 'connecting' || cs === 'reconnecting') {
+        dot.classList.add('mid');
+        label.classList.add('pill-warn');
+        label.textContent = '连接中...';
+        cardTitle.textContent = '正在重连...';
+        toggleBtn.textContent = '取消连接';
+        toggleBtn.className = 'btn btn-ghost btn-full';
+      } else {
+        label.textContent = '未连接';
+        cardTitle.textContent = '未连接服务器';
+        toggleBtn.textContent = '立即连接';
+        toggleBtn.className = 'btn btn-primary btn-full';
+      }
+
+      const rtt = snap.rtt_ms != null ? (snap.rtt_ms + ' ms') : '-- ms';
+      const transport = snap.transport_label || snap.transport || '';
+      document.getElementById('rttBadge').textContent = transport ? `${transport} · ${rtt}` : rtt;
+      document.getElementById('transportTag').textContent = transport ? `${transport} · 无VPN` : '无 VPN · Clash共存';
+      document.getElementById('statusMessage').textContent = snap.status_message || '就绪';
+
+      if (!serverFormFilled && snap.config) {
+        document.getElementById('cfgDeviceName').value = snap.config.device_name || 'AeroChat-Android';
+        document.getElementById('cfgServerAddr').value = snap.config.server_addr || '';
+        document.getElementById('cfgServerToken').value = snap.config.server_token || '';
+        serverFormFilled = true;
+      }
+
+      // 2. 在线成员提示与列表
+      const peers = snap.online_peers || [];
+      document.getElementById('btnPeerBadge').textContent = `● ${peers.length} 台在线`;
+      document.getElementById('peerCountTag').textContent = `${peers.length} 台在线`;
+      const peersEl = document.getElementById('peersList');
+      if (!peers.length) {
+        peersEl.innerHTML = '<div class="muted">当前暂无在线设备，请确认服务器已连接。</div>';
+      } else {
+        const myId = snap.config?.client_id || '';
+        peersEl.innerHTML = peers.map((p) => {
+          const isMe = p.client_id === myId;
+          return `<div class="list-item">
+            <div class="row-between">
+              <strong>${esc(p.device_name)}${isMe ? ' (本机)' : ''}</strong>
+              <span class="tag tag-ok">${esc(p.transport || 'E2EE')}</span>
+            </div>
+            <div class="muted mono">ID: ${esc(p.client_id)} · 上线 ${fmtTime(p.connected_at_ms)}</div>
+            ${!isMe ? `<div class="row" style="margin-top:2px"><button type="button" class="btn btn-primary btn-sm peer-call-btn" onclick="startCall('${esc(p.client_id)}')">📞 呼叫此设备</button></div>` : ''}
+          </div>`;
+        }).join('');
+      }
+
+      // 3. 房间切换胶囊与房间列表
+      const rooms = snap.config?.rooms || [];
+      const activeId = snap.config?.active_room_id || (rooms[0]?.id || '');
+      document.getElementById('roomPills').innerHTML = rooms.map((r) => {
+        const active = r.id === activeId ? 'active' : '';
+        return `<button type="button" class="room-pill ${active}" onclick="selectRoom('${esc(r.id)}', false)">${esc(r.name)}</button>`;
+      }).join('');
+
+      const roomsListEl = document.getElementById('roomsList');
+      if (!rooms.length) {
+        roomsListEl.innerHTML = '<div class="muted">暂无房间，请在下方新建一个加密房间。</div>';
+      } else {
+        roomsListEl.innerHTML = rooms.map((r) => {
+          const isActive = r.id === activeId;
+          return `<div class="list-item ${isActive ? 'active-room' : ''}">
+            <div class="row-between">
+              <strong>${esc(r.name)}</strong>
+              ${isActive ? '<span class="tag tag-ok">当前房间</span>' : '<span class="tag">E2EE</span>'}
+            </div>
+            <div class="muted mono">暗号: ${esc(r.room_code)}</div>
+            <div class="row" style="margin-top:4px">
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="selectRoom('${esc(r.id)}', true)">进入聊天</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editRoom('${esc(r.id)}')">编辑</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearRoom('${esc(r.id)}')">清空</button>
+              ${rooms.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeRoom('${esc(r.id)}')">删除</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      // 4. 聊天消息流（按指纹增量重绘，避免图片定时闪烁）
+      const msgs = getActiveRoomMessages(snap);
+      const renderKey = activeId + '|' + msgs.map((m) => m.msg_id).join(',');
+      if (renderKey !== lastMsgRenderKey) {
+        const stream = document.getElementById('chatStream');
+        const wasNearBottom = (stream.scrollHeight - stream.scrollTop - stream.clientHeight) < 80;
+        msgCache.clear();
+        if (!msgs.length) {
+          stream.innerHTML = `<div class="empty-chat">
+            <strong>当前房间暂无消息</strong><br/>
+            支持端到端加密文字、高清图片与语音消息。<br/>
+            点左下角 <strong>🖼</strong> 选图发送，点 <strong>🎤</strong> 录制语音。
+          </div>`;
+        } else {
+          stream.innerHTML = msgs.map((m) => {
+            msgCache.set(m.msg_id, m);
+            const cls = m.is_mine ? 'msg-row mine' : 'msg-row';
+            const timeStr = fmtTime(m.timestamp_ms);
+            if (m.msg_kind === 'image' && m.image_data_url) {
+              const sizeStr = m.image_size ? fmtBytes(m.image_size) : '';
+              const capHtml = m.text && m.text.trim()
+                ? `<div class="img-caption">${esc(m.text)}</div>`
+                : '';
+              return `<div class="${cls}">
+                <div class="msg-meta"><span>${esc(m.sender_name)}</span><span>${timeStr}</span></div>
+                <div class="img-bubble">
+                  <img class="chat-thumb" src="${m.image_data_url}" alt="${esc(m.image_name || '图片')}" onclick="openLightbox('${esc(m.msg_id)}')" />
+                  ${capHtml}
+                  <div class="img-foot">
+                    <span>${esc(sizeStr || '点击放大/存图')}</span>
+                    <span style="color:var(--cyan)" onclick="openLightbox('${esc(m.msg_id)}')">🔍 查看/保存</span>
+                  </div>
+                </div>
+              </div>`;
+            }
+            if (m.msg_kind === 'audio' && m.audio_data_url) {
+              return `<div class="${cls}">
+                <div class="msg-meta"><span>${esc(m.sender_name)}</span><span>${timeStr}</span></div>
+                <div class="msg-bubble voice-bubble" onclick="event.stopPropagation()">
+                  <audio class="voice-player" controls preload="metadata" src="${audioBlobUrlForMessage(m)}"></audio>
+                  <div class="voice-meta">🎤 加密语音 · ${formatVoiceDuration(m.audio_duration_ms || 0)} · ${esc(fmtBytes(m.audio_size || 0))}</div>
+                </div>
+              </div>`;
+            }
+            return `<div class="${cls}">
+              <div class="msg-meta"><span>${esc(m.sender_name)}</span><span>${timeStr}</span></div>
+              <div class="msg-bubble" onclick="onTapTextMsg('${esc(m.msg_id)}')">${esc(m.text)}</div>
+            </div>`;
+          }).join('');
+        }
+        lastMsgRenderKey = renderKey;
+        if (forceScroll || wasNearBottom) {
+          stream.scrollTop = stream.scrollHeight;
+        }
+      }
+
+      // 5. 运行日志
+      const logs = [...(snap.logs || [])].reverse().slice(0, 80);
+      document.getElementById('logsBox').textContent = logs.length
+        ? logs.map((l) => `[${new Date(l.timestamp_ms).toTimeString().slice(0, 8)}] [${l.level}] ${l.target}: ${l.message}`).join('\n')
+        : '暂无运行日志';
+    }
+
+    refresh(true);
+    setInterval(() => refresh(false), 1200);
+    ensureCallUi();
+    startCallInboxPolling();
+  </script>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroChat — 抗量子端到端加密聊天</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 左侧边栏：品牌、抗量子状态、连接控制、本机测试服、多房间管理、系统入口 -->
+    <aside class="sidebar">
+      <!-- 品牌头与抗量子徽章 -->
+      <header class="brand-header">
+        <div class="brand-row">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="aeroGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#06B6D4" />
+                  <stop offset="52%" stop-color="#4F46E5" />
+                  <stop offset="100%" stop-color="#9333EA" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#aeroGrad)" />
+              <path d="M10.5 11.5C10.5 9.84315 11.8431 8.5 13.5 8.5H22.5C24.1569 8.5 25.5 9.84315 25.5 11.5V20.5C25.5 22.1569 24.1569 23.5 22.5 23.5H15.2L10.5 27.5V11.5Z" fill="white" fill-opacity="0.95" />
+              <path d="M18 11.8L22.2 13.4V16.6C22.2 19.1 20.4 21.1 18 22C15.6 21.1 13.8 19.1 13.8 16.6V13.4L18 11.8Z" fill="url(#aeroGrad)" />
+              <path d="M16.1 16.7L17.4 18L20.1 15.2" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">AeroChat</h1>
+            <span class="pqc-badge" title="传输与载荷采用 ML-KEM-768 抗量子密钥封装 + XChaCha20-Poly1305 端到端加密">
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none">
+                <path d="M8 1.5L13.5 3.6V7.8C13.5 11.2 11.1 13.8 8 14.8C4.9 13.8 2.5 11.2 2.5 7.8V3.6L8 1.5Z" stroke="currentColor" stroke-width="1.4" />
+                <path d="M5.6 8.1L7.3 9.8L10.6 6.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              ML-KEM-768 PQC
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 连接状态与传输协议面板 -->
+      <section class="conn-card">
+        <div class="conn-top">
+          <div class="conn-status-wrap">
+            <span id="connDot" class="status-dot dot-offline"></span>
+            <span id="connStateText" class="conn-state-text">未连接</span>
+          </div>
+          <button id="btnToggleConn" class="btn-chip btn-chip-primary" type="button">连接</button>
+        </div>
+        <p id="connStatusMsg" class="conn-status-msg">等待连接加密中继服务器</p>
+        <div class="conn-metrics">
+          <span class="metric-pill" title="当前网络传输协议">
+            <span class="metric-label">协议</span>
+            <strong id="metricTransport">--</strong>
+          </span>
+          <span class="metric-pill" title="端到端心跳往返延迟">
+            <span class="metric-label">RTT</span>
+            <strong id="metricRtt">-- ms</strong>
+          </span>
+        </div>
+
+        <!-- 一键本机测试服控制 -->
+        <button id="btnLocalServer" class="btn-local-server" type="button">
+          <span class="local-srv-dot" id="localSrvDot"></span>
+          <span class="local-srv-text" id="localSrvLabel">一键启动本机测试服</span>
+        </button>
+        <div id="localSrvHint" class="local-srv-hint hidden"></div>
+      </section>
+
+      <!-- 加密房间列表 -->
+      <section class="rooms-section">
+        <div class="section-header">
+          <span class="section-title">加密频道</span>
+          <button id="btnAddRoom" class="btn-icon-sm" type="button" title="新建加密房间">
+            <svg class="icon-sm" viewBox="0 0 16 16" fill="none">
+              <path d="M8 3.2V12.8M3.2 8H12.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div id="roomList" class="room-list" role="listbox" aria-label="聊天房间列表"></div>
+      </section>
+
+      <!-- 侧边栏底部功能入口 -->
+      <footer class="sidebar-footer">
+        <button id="btnOpenSettings" class="footer-btn" type="button">
+          <svg class="icon-sm" viewBox="0 0 20 20" fill="none">
+            <path d="M10 12.6A2.6 2.6 0 1 0 10 7.4a2.6 2.6 0 0 0 0 5.2Z" stroke="currentColor" stroke-width="1.5" />
+            <path d="M16.2 10c0-.4 0-.8-.1-1.1l1.7-1.3-1.6-2.8-2 .8c-.6-.5-1.2-.9-2-1.1L11.8 2.4H8.2l-.4 2.1c-.7.2-1.4.6-2 1.1l-2-.8-1.6 2.8 1.7 1.3c-.1.4-.1.7-.1 1.1s0 .8.1 1.1l-1.7 1.3 1.6 2.8 2-.8c.6.5 1.2.9 2 1.1l.4 2.1h3.6l.4-2.1c.7-.2 1.4-.6 2-1.1l2 .8 1.6-2.8-1.7-1.3c.1-.4.1-.7.1-1.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+          </svg>
+          <span>服务器设置</span>
+        </button>
+        <button id="btnOpenLogs" class="footer-btn" type="button">
+          <svg class="icon-sm" viewBox="0 0 20 20" fill="none">
+            <rect x="3" y="3.5" width="14" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5" />
+            <path d="M6.5 8L9 10.2L6.5 12.4M10.5 12.4H13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>运行日志</span>
+          <span id="logCountBadge" class="footer-badge hidden">0</span>
+        </button>
+      </footer>
+    </aside>
+
+    <!-- 主聊天工作区 -->
+    <main class="chat-main" id="chatDropZone">
+      <!-- 顶部房间信息 + 在线设备绿点胶囊 + 清空按钮 -->
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <div class="room-heading">
+            <h2 id="activeRoomName" class="active-room-name">未选择房间</h2>
+            <span id="activeRoomCode" class="room-code-pill" title="房间暗号（多设备填写相同暗号与密钥即可互通）"></span>
+            <span class="e2ee-pill" title="端到端 XChaCha20-Poly1305 加密，中继服务器无法解密任何文字与图片">
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none">
+                <rect x="3.5" y="7" width="9" height="6.5" rx="1.8" stroke="currentColor" stroke-width="1.4" />
+                <path d="M5.5 7V5.2A2.5 2.5 0 0 1 10.5 5.2V7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              E2EE
+            </span>
+          </div>
+          <!-- 在线设备绿点胶囊列表 -->
+          <div id="onlinePeersBar" class="peers-bar" aria-label="在线设备列表">
+            <span class="peers-empty">暂无在线设备</span>
+          </div>
+        </div>
+        <div class="chat-header-actions" style="display:flex;gap:8px;align-items:center">
+          <button id="btnCopyWebInvite" class="footer-btn" type="button" style="padding:6px 11px;font-size:12.5px" title="复制免安装 Web 聊天室邀请链接（密钥仅存 URL 锚点 # 后，服务器不可见）">
+            <span>🔗 复制 Web 邀请链接</span>
+          </button>
+          <button id="btnClearRoom" class="btn-ghost-danger" type="button" title="清空当前房间本地消息记录">
+            <svg class="icon-sm" viewBox="0 0 18 18" fill="none">
+              <path d="M3.5 5.2H14.5M7 5.2V3.6C7 3.1 7.4 2.7 7.9 2.7H10.1C10.6 2.7 11 3.1 11 3.6V5.2M5 5.2L5.7 14.1C5.8 14.8 6.3 15.3 7 15.3H11C11.7 15.3 12.2 14.8 12.3 14.1L13 5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>清空</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 中间加密消息流 -->
+      <section class="messages-viewport" id="messagesViewport">
+        <div id="messageList" class="message-list"></div>
+
+        <!-- 空消息欢迎引导 -->
+        <div id="emptyChatState" class="empty-chat-state">
+          <div class="empty-chat-icon">
+            <svg viewBox="0 0 48 48" fill="none">
+              <rect x="4" y="4" width="40" height="40" rx="14" fill="url(#emptyGrad)" fill-opacity="0.16" stroke="url(#emptyGrad)" stroke-width="1.5" />
+              <defs>
+                <linearGradient id="emptyGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#06B6D4" />
+                  <stop offset="1" stop-color="#9333EA" />
+                </linearGradient>
+              </defs>
+              <path d="M24 13L33 16.5V23.2C33 28.8 29.2 33.4 24 35C18.8 33.4 15 28.8 15 23.2V16.5L24 13Z" stroke="#38BDF8" stroke-width="2" />
+              <path d="M20.2 23.8L22.8 26.4L28.2 20.8" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <h3>端到端抗量子加密频道已就绪</h3>
+          <p>文字与高清图片均在本地使用 XChaCha20-Poly1305 加密，中继节点仅转发匿名密文。</p>
+          <div class="empty-tips">
+            <span class="tip-chip"><kbd>Ctrl+V</kbd> 直接粘贴截图</span>
+            <span class="tip-chip">拖拽图片进窗口直发</span>
+            <span class="tip-chip">支持多图批量智能压缩</span>
+          </div>
+        </div>
+
+        <!-- 新消息回底浮动按钮 -->
+        <button id="btnScrollBottom" class="scroll-bottom-btn hidden" type="button">
+          ↓ 新消息
+        </button>
+      </section>
+
+      <!-- 底部输入工坊 -->
+      <footer class="composer-wrap">
+        <!-- Ctrl+V 粘贴截图 / 待发图片队列预览条 -->
+        <div id="pendingImagesBar" class="pending-images-bar hidden">
+          <div class="pending-header">
+            <span id="pendingTitle" class="pending-title">待发送图片（可输入配文后按 Enter 直发）</span>
+            <button id="btnClearPending" class="btn-text-xs" type="button">全部移除</button>
+          </div>
+          <div id="pendingImagesList" class="pending-list"></div>
+        </div>
+
+        <!-- 语音录制状态条：录音期间显示，发送/取消后自动隐藏 -->
+        <div id="voiceHint" class="voice-hint hidden" aria-live="polite">
+          <span class="voice-hint-dot">●</span>
+          <span id="voiceHintText">正在录音…</span>
+          <span class="voice-hint-tip">最长 60 秒，到时自动发送；点击左侧「发送语音」结束并加密发送</span>
+        </div>
+
+        <div class="composer-box">
+          <!-- 隐藏的多选图片文件输入 -->
+          <input id="imageFileInput" type="file" accept="image/*" multiple hidden />
+          <button id="btnRecordVoice" class="composer-tool-btn" type="button" title="点击开始录制语音消息（最长 60 秒），再次点击结束并加密发送">
+            <span class="btn-emoji">🎤</span>
+            <span>语音</span>
+          </button>
+          <button id="btnCancelVoice" class="composer-tool-btn voice-cancel hidden" type="button" title="取消本次录音，不发送">
+            <span>取消</span>
+          </button>
+          <button id="btnPickImage" class="composer-tool-btn" type="button" title="选择图片批量加密发送（自动智能压缩大图）">
+            <span class="btn-emoji">🖼</span>
+            <span>发图</span>
+          </button>
+
+          <textarea
+            id="msgInput"
+            class="composer-input"
+            rows="1"
+            placeholder="输入加密消息…（Enter 发送，Shift+Enter 换行，Ctrl+V 粘贴截图，拖拽图片直发）"
+          ></textarea>
+
+          <button id="btnSend" class="composer-send-btn" type="button" title="发送消息 (Enter)">
+            <span class="send-label">发送</span>
+            <svg class="icon-sm send-arrow" viewBox="0 0 18 18" fill="none">
+              <path d="M2.8 9L15.2 3.2L12.1 15.2L8.9 10.6L2.8 9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+
+      <!-- 拖拽图片覆盖遮罩 -->
+      <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+        <div class="drop-overlay-card">
+          <div class="drop-icon">🖼</div>
+          <h3>松开鼠标，加密发送图片</h3>
+          <p>支持多张图片批量传输，非 GIF 大图自动智能压缩提速</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 弹窗 1：新增 / 编辑房间 -->
+  <div id="modalRoom" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalRoomTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalRoomTitle">新建加密房间</h3>
+        <button class="modal-close" data-close="modalRoom" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <form id="formRoom" class="modal-body">
+        <input type="hidden" id="roomFormId" />
+        <label class="field-group">
+          <span>房间显示名称</span>
+          <input id="roomFormName" type="text" required maxlength="48" placeholder="例如：随身加密传图 / 家人群" />
+        </label>
+        <label class="field-group">
+          <span>房间暗号（room_code）</span>
+          <input id="roomFormCode" type="text" required maxlength="64" placeholder="多台设备填写相同暗号即可互通" />
+        </label>
+        <label class="field-group">
+          <span>端到端共享密钥（绝不上传服务器）</span>
+          <div class="input-with-action">
+            <input id="roomFormSecret" type="password" required maxlength="128" placeholder="强密码或点击右侧随机生成" />
+            <button id="btnToggleRoomSecret" class="btn-inline" type="button">显示</button>
+            <button id="btnGenRoomSecret" class="btn-inline" type="button">随机</button>
+          </div>
+        </label>
+        <label class="checkbox-row">
+          <input id="roomFormSetActive" type="checkbox" checked />
+          <span>保存后立即切换到该房间</span>
+        </label>
+        <div class="modal-footer">
+          <button class="btn-secondary" data-close="modalRoom" type="button">取消</button>
+          <button class="btn-primary" type="submit">保存房间</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：服务器设置与便携模式 -->
+  <div id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <h3 id="modalSettingsTitle">服务器与客户端设置</h3>
+        <button class="modal-close" data-close="modalSettings" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <form id="formSettings" class="modal-body">
+        <label class="field-group">
+          <span>本机设备名称</span>
+          <input id="setDeviceName" type="text" required maxlength="40" placeholder="例如：Windows-主力机" />
+        </label>
+        <label class="field-group">
+          <span>中继服务器地址（主机:端口）</span>
+          <input id="setServerAddr" type="text" required placeholder="例如：127.0.0.1:4433 或 chat.example.com:4433" />
+        </label>
+        <label class="field-group">
+          <span>服务器认证 Token</span>
+          <div class="input-with-action">
+            <input id="setServerToken" type="password" required placeholder="与服务端一致的 HMAC 认证令牌" />
+            <button id="btnToggleServerToken" class="btn-inline" type="button">显示</button>
+          </div>
+        </label>
+
+        <div class="settings-switches">
+          <label class="checkbox-row">
+            <input id="setAutoConnect" type="checkbox" />
+            <span>启动 AeroChat 时自动连接服务器</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="setMinimizeToTray" type="checkbox" />
+            <span>点击关闭窗口时隐藏到系统托盘保持后台在线</span>
+          </label>
+        </div>
+
+        <div class="portable-panel">
+          <div class="portable-info">
+            <div class="portable-title">
+              <span>绿色便携模式（U 盘随插随用）</span>
+              <span id="portableBadge" class="badge-muted">标准模式</span>
+            </div>
+            <p id="configPathText" class="config-path-text">配置路径：--</p>
+          </div>
+          <button id="btnTogglePortable" class="btn-secondary btn-sm" type="button">切换模式</button>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-secondary" data-close="modalSettings" type="button">取消</button>
+          <button class="btn-primary" type="submit">保存并应用</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：运行日志查看器 -->
+  <div id="modalLogs" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalLogsTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h3 id="modalLogsTitle">系统运行日志</h3>
+        <button class="modal-close" data-close="modalLogs" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body logs-body">
+        <div class="logs-toolbar">
+          <div class="log-filters">
+            <button class="filter-pill active" data-log-level="ALL" type="button">全部</button>
+            <button class="filter-pill" data-log-level="INFO" type="button">INFO</button>
+            <button class="filter-pill" data-log-level="WARN" type="button">WARN</button>
+            <button class="filter-pill" data-log-level="ERROR" type="button">ERROR</button>
+          </div>
+          <div class="logs-toolbar-right">
+            <input id="logSearchInput" class="log-search" type="text" placeholder="搜索日志关键词…" />
+            <button id="btnCopyLogs" class="btn-secondary btn-sm" type="button">复制日志</button>
+          </div>
+        </div>
+        <div id="logsContainer" class="logs-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 4：通用确认框（替代原生 confirm） -->
+  <div id="modalConfirm" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="confirmTitle">确认操作</h3>
+        <button class="modal-close" id="btnConfirmCancelX" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-message"></p>
+        <div class="modal-footer">
+          <button id="btnConfirmCancel" class="btn-secondary" type="button">取消</button>
+          <button id="btnConfirmOk" class="btn-danger" type="button">确认</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全屏图片灯箱预览（Lightbox） -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="图片全屏预览">
+    <div class="lightbox-topbar">
+      <div class="lightbox-meta">
+        <strong id="lightboxFileName">image.png</strong>
+        <span id="lightboxFileInfo"></span>
+      </div>
+      <div class="lightbox-actions">
+        <button id="btnZoomOut" class="lb-btn" type="button" title="缩小">－</button>
+        <span id="lightboxZoomLabel" class="lb-zoom-label">100%</span>
+        <button id="btnZoomIn" class="lb-btn" type="button" title="放大">＋</button>
+        <button id="btnZoomReset" class="lb-btn" type="button" title="重置缩放">适应</button>
+        <button id="btnLightboxSave" class="lb-btn lb-btn-primary" type="button">
+          ↓ 保存到下载目录
+        </button>
+        <button id="btnLightboxClose" class="lb-btn lb-btn-close" type="button" title="关闭 (ESC)">&times;</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="全屏预览图片" draggable="false" />
+    </div>
+    <div id="lightboxCaption" class="lightbox-caption hidden"></div>
+  </div>
+
+  <!-- 底部轻量 Toast 通知容器 -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

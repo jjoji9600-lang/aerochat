@@ -1,0 +1,22 @@
+[package]
+name = "aerochat-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AeroChat zero-dependency RFC 6455 WebSocket + offline single-page E2EE Web chat room"
+
+[lib]
+name = "aerochat_web"
+path = "src/lib.rs"
+
+[dependencies]
+aerochat-proto = { path = "../aerochat-proto" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+hex.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true

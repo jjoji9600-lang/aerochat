@@ -1,0 +1,8 @@
+{
+  "identifier": "default",
+  "description": "AeroChat 桌面端主窗口默认权限集",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

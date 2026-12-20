@@ -1,0 +1,28 @@
+[package]
+name = "aerochat-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "AeroChat Windows 原生轻量桌面端（Tauri 2 + ML-KEM-768 抗量子端到端加密聊天与传图）"
+
+[[bin]]
+name = "AeroChat"
+path = "src/main.rs"
+
+[dependencies]
+aerochat-proto = { path = "../aerochat-proto" }
+aerochat-core = { path = "../aerochat-core" }
+tauri = { version = "2.13.0", features = ["tray-icon", "image-png"] }
+base64.workspace = true
+dirs.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
